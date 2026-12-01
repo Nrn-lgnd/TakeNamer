@@ -8,7 +8,7 @@ from PyQt6.QtGui import QDragEnterEvent, QDragMoveEvent, QDropEvent
 from faster_whisper import WhisperModel
 from pathlib import Path
 
-from scripts import extract_audio_snippet, transcribe_clip, rename_file, folder_selection, process_folder, is_media_file, get_regex_pattern
+from scripts import extract_audio_snippet, transcribe_clip, rename_file, folder_selection, process_folder, is_media_file, get_regex_pattern, resource_path, writable_path
 
 class TakeRenameWorker(QThread):
     data = pyqtSignal(str, int, str)
@@ -159,7 +159,7 @@ class AddPresetDialog(QDialog):
     def __init__(self, parent=None):
         super().__init__(parent)
         self.setWindowTitle("Add new preset")
-        uic.loadUi("add_preset.ui", self)
+        uic.loadUi(resource_path("add_preset.ui"), self)
         self.buttonBox.accepted.connect(self.accept)
         self.buttonBox.rejected.connect(self.reject)
 

@@ -7,7 +7,7 @@ from PyQt6 import uic
 from PyQt6.QtGui import QColor, QBrush
 
 from scripts import extract_audio_snippet, transcribe_clip, rename_file, folder_selection, process_folder, is_media_file, get_regex_pattern, get_presets, save_preset
-from classes import TakeRenameWorker, DragDropTable, AddPresetDialog
+from classes import TakeRenameWorker, DragDropTable, AddPresetDialog, resource_path
 
 WHISPER_MODELS = [
     ("Tiny (Fastest, Lowest Accuracy)", "tiny"),
@@ -33,7 +33,7 @@ class MainWindow(QMainWindow):
         super().__init__()
 
         self.setWindowTitle("TakeNamer")
-        uic.loadUi("main.ui", self)
+        uic.loadUi(resource_path("main.ui"), self)
 
         self.index = 0
         self.regex = ""
@@ -303,7 +303,7 @@ class MainWindow(QMainWindow):
 if __name__ == "__main__":
     app = QApplication(sys.argv)
 
-    with open("style.qss", "r") as f:
+    with open(resource_path("style.qss"), "r") as f:
         style = f.read()
         app.setStyleSheet(style)
 

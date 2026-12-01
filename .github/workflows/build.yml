@@ -1,0 +1,70 @@
+name: Build TakeNamer Executables
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+jobs:
+  build:
+    name: Build for ${{ matrix.os_name }}
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os_name: Windows
+            runner: windows-latest
+            sep: ";"
+            pyinstaller_args: "--onedir --windowed"
+            artifact_path: dist/TakeNamer
+            archive_name: TakeNamer-Windows
+          - os_name: macOS
+            runner: macos-latest
+            sep: ":"
+            pyinstaller_args: "--onedir --windowed"
+            artifact_path: dist/TakeNamer.app
+            archive_name: TakeNamer-macOS
+          - os_name: Linux
+            runner: ubuntu-latest
+            sep: ":"
+            pyinstaller_args: "--onefile --windowed"
+            artifact_path: dist/TakeNamer
+            archive_name: TakeNamer-Linux
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Linux system dependencies for PyQt6
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libxcb-cursor0 libgl1 libxkbcommon-x11-0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-randr0 libxcb-render-util0 libxcb-xinerama0
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - name: Install Python and dependencies
+        run: uv sync --dev
+
+      - name: Build executable with PyInstaller
+        shell: bash
+        run: |
+          uv run pyinstaller --noconfirm ${{ matrix.pyinstaller_args }} --name "TakeNamer" \
+            --add-data "main.ui${{ matrix.sep }}." \
+            --add-data "add_preset.ui${{ matrix.sep }}." \
+            --add-data "style.qss${{ matrix.sep }}." \
+            --add-data "presets.json${{ matrix.sep }}." \
+            --add-data "icons${{ matrix.sep }}icons" \
+            --collect-all faster_whisper \
+            main.py
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.archive_name }}
+          path: ${{ matrix.artifact_path }}

@@ -5,6 +5,7 @@ import ffmpeg
 import filetype
 import sys
 import json
+import shutil
 
 from PyQt6.QtWidgets import QApplication, QFileDialog
 from pathlib import Path
@@ -264,11 +265,32 @@ def is_media_file(file):
         return False
 
 def get_presets():
-	with open("presets.json", "r") as file:
-		presets = json.load(file)
+    target_path = writable_path("presets.json")
+    bundled_path = resource_path("presets.json")
 
-	return presets
+    if not target_path.exists() and bundled_path.exists():
+        target_path.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(bundled_path, target_path)
+
+    if target_path.exists():
+        with open(target_path, "r", encoding="utf-8") as file:
+            return json.load(file)
+
+    return {}
 
 def save_preset(new_preset):
-	with open("presets.json", "w", encoding="utf-8") as file:
-		json.dump(new_preset, file, indent=4)
+    target_path = writable_path("presets.json")
+    target_path.parent.mkdir(parents=True, exist_ok=True)
+    with open(target_path, "w", encoding="utf-8") as file:
+        json.dump(new_preset, file, indent=4)
+
+def resource_path(relative_path: str) -> Path:
+    """Get path to bundled read-only resources (UI, QSS, icons)."""
+    base_path = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent))
+    return base_path / relative_path
+
+def writable_path(relative_path: str) -> Path:
+    """Get path next to the executable for writable files like presets.json."""
+    if getattr(sys, "frozen", False):
+        return Path(sys.executable).resolve().parent / relative_path
+    return Path(__file__).resolve().parent / relative_path
