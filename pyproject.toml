@@ -1,0 +1,54 @@
+[project]
+name = "takenamer"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+authors = [
+    { name = "Nrn-lgnd", email = "meeno@fam-sonne.de" }
+]
+requires-python = ">=3.13"
+dependencies = [
+    "anyio==4.15.1",
+    "av==18.1.0",
+    "click==8.5.0",
+    "ctranslate2==4.8.3",
+    "faster-whisper==1.2.1",
+    "ffmpeg-python==0.2.0",
+    "filelock==4.2.4",
+    "filetype==1.2.0",
+    "flatbuffers==25.12.19",
+    "fsspec==2026.9.0",
+    "future==1.0.0",
+    "h11==0.16.0",
+    "hf-xet==1.7.0",
+    "httpcore2==2.16.0",
+    "httpx2==2.16.0",
+    "huggingface-hub==2.2.0",
+    "idna==3.20",
+    "numpy==2.5.4",
+    "onnxruntime==1.31.0",
+    "packaging==26.3",
+    "protobuf==7.36.2",
+    "pyqt6==6.11.0",
+    "pyqt6-qt6==6.11.2",
+    "pyqt6-sip==13.13.0",
+    "pyyaml==6.0.3",
+    "tokenizers==0.23.3",
+    "tqdm==4.70.1",
+    "truststore==0.10.5",
+    "typing-extensions==4.16.0",
+]
+
+[project.scripts]
+takenamer = "takenamer:main"
+
+[build-system]
+requires = ["uv_build>=0.13.9,<0.14.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "pyinstaller>=6.22.3",
+    "pytest>=9.2.0",
+    "ruff>=0.17.6",
+]

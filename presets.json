@@ -1,0 +1,18 @@
+{
+    "Standard (Szene, Shot, Take)": {
+        "regex": "Szene $n, Shot $n, Take $n",
+        "initial_prompt": "Filmset Audio-Log. Umgangssprachliche Klappen und Ansagen. Beispiele: 'Szene vier, Shot drei A, Take eins', 'Take zwei, Szene f\u00fcnf', 'Moment, noch mal Take drei', '\u00c4h, Szene zw\u00f6lf, erster Take'."
+    },
+    "Standard (de) (Szene, Einstellung, Klappe)": {
+        "regex": "Szene $n, Einstellung $n, Klappe $n",
+        "initial_prompt": "Filmset Audio-Log. Umgangssprachliche Klappen und Ansagen. Beispiele: 'Szene vier, Einstellung drei, Take eins', 'Bild zw\u00f6lf, Einstellung eins, die Zweite', 'Szene vier, Shot drei A, Take eins', 'Take zwei, Szene f\u00fcnf, Einstellung eins', 'Moment, noch mal Take drei', '\u00c4h, Szene zw\u00f6lf, Einstellung zwei, erster Take', 'Klappe!'."
+    },
+    "Standard (en) (Scene, Setup, Take)": {
+        "regex": "Scene $n, Setup $n, Take $n",
+        "initial_prompt": "Film set audio log. Colloquial slates and callouts. Examples: 'Scene four, shot three A, take one', 'Scene twelve, setup one, take two', 'Scene five, Apple, take three', 'Take two, scene five, shot one', 'Hold on, let's do take three again', 'Uh, scene twelve, shot two, first take', 'Marker!'."
+    },
+    "CTV Posts ('' Post Take)": {
+        "regex": "Roll $n, Post $n, Take $n",
+        "initial_prompt": "Post 1A, Take 3, Post 5 Take 1"
+    }
+}

@@ -4,13 +4,12 @@ import subprocess
 import ffmpeg
 import filetype
 import sys
+import json
 
 from PyQt6.QtWidgets import QApplication, QFileDialog
 from pathlib import Path
 from faster_whisper import WhisperModel
 
-# Initialize model once so it doesn't reload for every file
-#model = WhisperModel("turbo", device="cpu", compute_type="int8")
 NUMBER_MAP = {
     "null": "0",
     "eins": "1",
@@ -18,7 +17,7 @@ NUMBER_MAP = {
     "eine": "1",
     "one": "1",
     "zwei": "2",
-    "zwo": "2",    # Common German audio/film set pronunciation for clarity
+    "zwo": "2",
     "two": "2",
     "drei": "3",
     "three": "3",
@@ -70,28 +69,77 @@ NUMBER_MAP = {
 }
 
 
+def get_audio_stream_count(input_path) -> int:
+    """Returns the number of audio streams in a media file using ffprobe."""
+    probe_cmd = [
+        "ffprobe",
+        "-v", "error",
+        "-select_streams", "a",
+        "-show_entries", "stream=index",
+        "-of", "json",
+        str(input_path),
+    ]
+    result = subprocess.run(
+        probe_cmd,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if result.returncode != 0:
+        return 0
+
+    try:
+        streams = json.loads(result.stdout).get("streams", [])
+    except json.JSONDecodeError:
+        return 0
+
+    return len(streams)
+
+
+def build_extract_audio_cmd(input_path, output_audio_path, duration, num_tracks):
+    """Builds the FFmpeg command for single or multi-track audio extraction/mixing."""
+    cmd = [
+        "ffmpeg", "-y",
+        "-ss", "00:00:00",
+        "-i", str(input_path),
+        "-t", str(duration),
+        "-vn",
+    ]
+
+    if num_tracks > 1:
+        cmd += [
+            "-filter_complex",
+            f"[0:a]amix=inputs={num_tracks}:duration=first:dropout_transition=0",
+        ]
+
+    cmd += [
+        "-q:a", "0",
+        str(output_audio_path),
+    ]
+    return cmd
+
+
 def extract_audio_snippet(video_path, output_audio_path, duration=15):
     """Extracts the first N seconds of audio using FFmpeg to speed up processing."""
-    cmd = [
-        "ffmpeg", "-y", "-ss", "00:00:00", "-i", str(video_path),
-        "-t", str(duration), "-q:a", "0", "-map", "a", str(output_audio_path)
-    ]
+    num_tracks = get_audio_stream_count(video_path)
+    if num_tracks < 1:
+        return False
+
+    print (duration)
+
+    cmd = build_extract_audio_cmd(video_path, output_audio_path, duration, num_tracks)
     result = subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     return result.returncode == 0
 
-def transcribe_clip(temp_audio, model):
+def transcribe_clip(temp_audio, model, model_language, initial_prompt):
     try:
         segments, _ = model.transcribe(
             str(temp_audio),
             beam_size=10,
-            language="de",
-            vad_filter=True,  # Crucial for filtering out set noise, clicks, or the clapperboard clap
+            language=model_language,
+            vad_filter=False,  #
             condition_on_previous_text=False,
-            initial_prompt=(
-            "Filmset Audio-Log. Umgangssprachliche Klappen und Ansagen. "
-            "Beispiele: 'Szene vier, Shot drei A, Take eins', 'Take zwei, Szene fünf', "
-            "'Moment, noch mal Take drei', 'Äh, Szene zwölf, erster Take'."
-            ),
+            initial_prompt=initial_prompt,
         )
         transcript = " ".join([seg.text for seg in segments])
         transcript = re.sub(r"[^\w\s]", " ", transcript)
@@ -109,7 +157,6 @@ def get_regex_pattern(input_pattern=None):
     if not input_pattern:
         input_pattern = "Szene $n, Shot $n, Take $n"
 
-    # Define common Whisper mishearings for film set terminology
     synonyms = {
         r"\bszene\b": r"(?:szene|zene|sene|zähne|szne)",
 
@@ -118,15 +165,12 @@ def get_regex_pattern(input_pattern=None):
         r"\btake\b": r"(?:take|teik|tek|tack|teck)",
     }
 
-    # Substitute keywords in the template with flexible regex alternation groups
     pattern_to_parse = input_pattern
     for target_word, regex_alt in synonyms.items():
         pattern_to_parse = re.sub(target_word, regex_alt, pattern_to_parse, flags=re.IGNORECASE)
 
-    # Convert placeholders to capture groups allowing optional filler words (und, ähm, der, etc.)
     regex_str = pattern_to_parse.replace("$n", r"([\w]+(?:\s+[a-zA-Z]\b)?)")
 
-    # Split by commas or semicolons if multiple clauses exist in the pattern
     keywords = re.split(r"[,;]\s*", regex_str)
     return keywords
 
@@ -218,3 +262,13 @@ def is_media_file(file):
         return False
     except Exception:
         return False
+
+def get_presets():
+	with open("presets.json", "r") as file:
+		presets = json.load(file)
+
+	return presets
+
+def save_preset(new_preset):
+	with open("presets.json", "w", encoding="utf-8") as file:
+		json.dump(new_preset, file, indent=4)

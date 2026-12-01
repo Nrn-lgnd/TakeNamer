@@ -1,7 +1,9 @@
 import shutil
 
-from PyQt6.QtCore import Qt, QThread, pyqtSignal
-from PyQt6.QtWidgets import QTableWidget
+from PyQt6 import uic
+from PyQt6.QtCore import Qt, QThread, pyqtSignal, QMimeData
+from PyQt6.QtWidgets import QTableWidget, QDialog, QWidget, QMessageBox
+from PyQt6.QtGui import QDragEnterEvent, QDragMoveEvent, QDropEvent
 
 from faster_whisper import WhisperModel
 from pathlib import Path
@@ -11,8 +13,9 @@ from scripts import extract_audio_snippet, transcribe_clip, rename_file, folder_
 class TakeRenameWorker(QThread):
     data = pyqtSignal(str, int, str)
     percentage = pyqtSignal(int)
+    finished = pyqtSignal(bool)
 
-    def __init__(self, folder_path, files, regex, file_regex, output_folder, whisper_model = "base", transcript_time = 15):
+    def __init__(self, folder_path, files, regex, file_regex, output_folder, model_language, initial_prompt, whisper_model = "base", transcript_time = 15):
         super().__init__()
         self.model = WhisperModel(whisper_model, device="cpu", compute_type="int8")
 
@@ -22,6 +25,8 @@ class TakeRenameWorker(QThread):
         self.file_regex = file_regex
         self.output_folder = output_folder
         self.transcript_time = transcript_time
+        self.model_language = model_language
+        self.initial_prompt = initial_prompt
 
         #self.output_file_path = Path(self.output_folder.replace("$d", str(self.folder_path)))
         output_str = str(output_folder)
@@ -45,11 +50,11 @@ class TakeRenameWorker(QThread):
                 print("  -> Warning: Could not extract audio. Skipping.")
                 continue
 
-            self.transcript, console_log = transcribe_clip(temp_audio, self.model)
+            self.transcript, console_log = transcribe_clip(temp_audio, self.model, self.model_language, self.initial_prompt)
 
             if self.transcript:
                 extracted_values = rename_file(file_path, self.transcript, self.regex)
-                if len(extracted_values) >= 3:
+                if len(extracted_values) >= 3 and any(v is not None for v in extracted_values[:3]):
                     self.scene_num = extracted_values[0]
                     self.shot_num = extracted_values[1]
                     self.take_num = extracted_values[2]
@@ -61,9 +66,12 @@ class TakeRenameWorker(QThread):
                         .replace("$n3", str(self.take_num))
                         .replace(".file_ending", str(file_ending))
                     )
-                    new_path = self.output_file_path / filename
-                    new_path = new_path.with_name(self.new_filename)
-                    shutil.copy2(file_path, new_path)
+                else:
+                    self.scene_num, self.shot_num, self.take_num = None, None, None
+                    self.new_filename = f"error_{filename}"
+                new_path = self.output_file_path / filename
+                new_path = new_path.with_name(self.new_filename)
+                shutil.copy2(file_path, new_path)
 
             if temp_audio.exists():
                 temp_audio.unlink()
@@ -80,6 +88,7 @@ class TakeRenameWorker(QThread):
 
         if total_files == index:
             self.percentage.emit(100)
+            self.finished.emit(True)
 
 
 
@@ -145,6 +154,34 @@ class DragDropTable(QTableWidget):
             event.acceptProposedAction()
 
         self.data.emit(path)
+
+class AddPresetDialog(QDialog):
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setWindowTitle("Add new preset")
+        uic.loadUi("add_preset.ui", self)
+        self.buttonBox.accepted.connect(self.accept)
+        self.buttonBox.rejected.connect(self.reject)
+
+    def _has_any_input(self) -> bool:
+        name = self.preset_name_input.text().strip()
+        regex = self.regex_input.text().strip()
+        initial_prompt = self.initial_prompt_input.toPlainText().strip()
+        return any(v is not None and v != "" for v in (name, regex, initial_prompt))
+
+    def accept(self) -> None:
+        if not self._has_any_input():
+            QMessageBox.warning(self, "Empty Preset", "Enter at least one value before saving.")
+            return
+        super().accept()
+
+    def get_preset_data(self) -> dict:
+        return {
+            "name": self.preset_name_input.text().strip(),
+            "regex": self.regex_input.text().strip(),
+            "initial_prompt": self.initial_prompt_input.toPlainText(),
+        }
+
 
 
 
